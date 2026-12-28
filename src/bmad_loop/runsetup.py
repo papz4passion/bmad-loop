@@ -458,6 +458,14 @@ def config_digest(
         if prof.linked_worktree_args:
             launch[role]["linked_worktree_args"] = list(prof.linked_worktree_args)
     payload = {
+        **(
+            {
+                "workspace": policy.to_dict()["workspace"],
+                "workspace_isolation": policy.unit_isolation,
+            }
+            if policy.workspace.enabled
+            else {}
+        ),
         "verify_commands": list(policy.verify.commands),
         "plugins_enabled": sorted(policy.plugins.enabled),
         "profiles": launch,
@@ -916,7 +924,7 @@ def build_run_state(
     ``store_topology``) and ``target_branch`` come verbatim from the seed — the
     coordinator's — instead of the arguments, the unit rides ``story_filter`` with
     ``max_stories = 1``, and the ``worker_*`` pins are stamped (``worker_carry``:
-    a re-cut unit's earlier spend)."""
+    a re-cut unit's earlier spend; ``worker_repos``: its reserved code repositories)."""
     tickets = source == worksource.SOURCE_TICKETS
     if worker is not None:
         initiative = worker.initiative
@@ -951,6 +959,7 @@ def build_run_state(
         state.worker_slots = worker.slots
         state.worker_base = worker.base
         state.worker_carry = dict(worker.carry) if worker.carry is not None else None
+        state.worker_repos = worker.repos
     return state
 
 
@@ -966,7 +975,7 @@ def _run_store_topology(
     (:func:`ticketstore.assess_store`)."""
     if source != worksource.SOURCE_TICKETS:
         return {}
-    result = ticketstore.assess_store(paths, policy.scm.isolation, chained=chained)
+    result = ticketstore.assess_store(paths, policy.unit_isolation, chained=chained)
     if result is None:
         return {}
     if isinstance(result, ticketstore.StoreRefusal):
